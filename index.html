@@ -47,7 +47,7 @@
 
       <section>
         <h2>SMART Health Link</h2>
-        <p class="muted">The link points at <code>ips.txt</code> on this site. Download that file, put it next to <code>index.html</code>, and push. A viewer can then open the link.</p>
+        <p class="muted">The code does not contain the summary. It tells the viewer to download <code>ips.txt</code> from this site and decrypt it. Download that file, put it next to <code>index.html</code>, and push before you scan. Until that file is published, the viewer reports an invalid JWE.</p>
         <p><button id="share" type="button">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
@@ -175,7 +175,20 @@
       box.hidden = false;
       box.value = viewer;
       await drawQr(viewer);
-      status.textContent = "Scan the code, or copy the link. Save ips.txt into this folder and push it first. The link fetches " + fileUrl + ".";
+      var live = await publishedJwe(fileUrl);
+      status.textContent = live
+        ? "ips.txt is on this site. Scan this code."
+        : "The viewer says invalid JWE because " + fileUrl + " is not the encrypted file yet. Download ips.txt, put it next to index.html, push, and wait for GitHub Pages. Then scan this same code. Creating the link again makes a new file.";
+    }
+
+    async function publishedJwe(url) {
+      try {
+        var response = await fetch(url, { cache: "no-store" });
+        var body = (await response.text()).trim();
+        return response.ok && body.split(".").length === 5 && body.indexOf("eyJ") === 0;
+      } catch (error) {
+        return false;
+      }
     }
 
     function drawQr(text) {
