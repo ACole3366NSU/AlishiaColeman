@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My summary | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
     section { margin-top: 1.5rem; }
@@ -16,7 +16,6 @@
     .error { color: #8a1f1f; }
     .muted { color: #444; }
     #qr { display: none; margin-top: 0.75rem; }
-    #qr canvas { width: 240px; height: 240px; }
   </style>
 </head>
 <body>
@@ -52,7 +51,7 @@
         <p><button id="share" type="button">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
-        <p id="qr"><canvas id="qr-code" width="240" height="240" aria-label="QR code for the SMART Health Link"></canvas></p>
+        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
         <p><a id="download" hidden download="ips.txt">Download ips.txt</a></p>
       </section>
 
@@ -181,12 +180,13 @@
 
     function drawQr(text) {
       var holder = document.getElementById("qr");
-      var canvas = document.getElementById("qr-code");
       holder.style.display = "block";
-      return QRCode.toCanvas(canvas, text, {
+      holder.textContent = "";
+      new QRCode(holder, {
+        text: text,
         width: 240,
-        margin: 1,
-        errorCorrectionLevel: "L"
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
       });
     }
 
