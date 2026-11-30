@@ -23,7 +23,7 @@
     <h1>My summary</h1>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can share after the encrypted file is on GitHub Pages.</p>
+      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -47,12 +47,11 @@
 
       <section>
         <h2>SMART Health Link</h2>
-        <p class="muted">The code does not contain the summary. It tells the viewer to download <code>ips.txt</code> from this site and decrypt it. Download that file, put it next to <code>index.html</code>, and push before you scan. Until that file is published, the viewer reports an invalid JWE.</p>
+        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
         <p><button id="share" type="button">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
-        <p><a id="download" hidden download="ips.txt">Download ips.txt</a></p>
       </section>
 
       <p><a href="./" id="sign-out">Sign out</a></p>
@@ -149,8 +148,9 @@
       });
     }
 
-    // SMART Health Link, U flag: one encrypted file, no manifest server.
-    // Spec: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
+    // then put that short manifest URL in the link. Spec:
+    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
       status.textContent = "Encrypting the summary…";
@@ -161,34 +161,38 @@
       var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
         .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
         .encrypt(keyBytes);
-      var fileUrl = new URL("ips.txt", location.href).href;
-      var payload = { url: fileUrl, flag: "U", key: key, label: "International Patient Summary" };
+
+      status.textContent = "Hosting the encrypted file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      var shl = await created.json();
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: {
+          "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken
+        },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: key,
+        label: "International Patient Summary"
+      };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
-
-      var blob = new Blob([token], { type: "text/plain" });
-      var download = document.getElementById("download");
-      download.href = URL.createObjectURL(blob);
-      download.hidden = false;
 
       var box = document.getElementById("share-link");
       box.hidden = false;
       box.value = viewer;
       await drawQr(viewer);
-      var live = await publishedJwe(fileUrl);
-      status.textContent = live
-        ? "ips.txt is on this site. Scan this code."
-        : "The viewer says invalid JWE because " + fileUrl + " is not the encrypted file yet. Download ips.txt, put it next to index.html, push, and wait for GitHub Pages. Then scan this same code. Creating the link again makes a new file.";
-    }
-
-    async function publishedJwe(url) {
-      try {
-        var response = await fetch(url, { cache: "no-store" });
-        var body = (await response.text()).trim();
-        return response.ok && body.split(".").length === 5 && body.indexOf("eyJ") === 0;
-      } catch (error) {
-        return false;
-      }
+      status.textContent = "Scan this code, or copy the link.";
     }
 
     function drawQr(text) {
