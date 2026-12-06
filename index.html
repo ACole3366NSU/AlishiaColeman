@@ -43,6 +43,7 @@
     <section id="signed-out" class="panel" aria-labelledby="welcome-heading">
       <h2 id="welcome-heading">Sign in to view your record</h2>
       <p>Your patient information is shown after you sign in through the SMART sandbox.</p>
+      <p id="signin-error" class="notice error" role="alert" hidden>We couldn't continue sign-in. Use the Sign in link to try again.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -93,16 +94,16 @@
 
     FHIR.oauth2.ready()
       .then(function (client) {
-        return client.patient.read().then(function (patient) {
-          showPatient(patient);
-          requestObservations(client, patient.id)
-            .then(showResults)
-            .catch(showObservationError);
-        });
+        return client.patient.read()
+          .then(function (patient) {
+            showPatient(patient);
+            requestObservations(client, patient.id)
+              .then(showResults)
+              .catch(showObservationError);
+          })
+          .catch(showPatientError);
       })
-      .catch(function (error) {
-        showPatientError(error);
-      });
+      .catch(showSignInError);
 
     // This reads Patient.name, gender, and birthDate and shows identity before results load.
     function showPatient(patient) {
@@ -282,7 +283,16 @@
       if (error) console.error("Observation results could not be loaded.", error);
     }
 
-    // This shows a plain-language error when sign-in or the Patient read fails.
+    // This keeps the sign-in links visible and explains when no SMART sign-in session is available.
+    function showSignInError(error) {
+      document.getElementById("signed-out").hidden = false;
+      document.getElementById("page-loading").hidden = true;
+      document.getElementById("record").hidden = true;
+      document.getElementById("signin-error").hidden = false;
+      if (error) console.error("SMART sign-in could not be resumed.", error);
+    }
+
+    // This shows a plain-language error when the authorized Patient read fails.
     function showPatientError(error) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("page-loading").hidden = true;
